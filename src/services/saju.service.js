@@ -152,7 +152,8 @@ export const getCompatibilityScore = async ({ userIdA, userIdB }) => {
       finalScore: null,
       originalScore: null,
       stressScore: null,
-      verdict: null 
+      verdict: null,
+      fullAnalysis: null // fullAnalysis도 명시적으로 null 반환
     };
   }
 };

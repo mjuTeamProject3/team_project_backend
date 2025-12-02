@@ -209,10 +209,32 @@ export const initSocket = (httpServer, { corsOptions }) => {
       try {
         let rid = roomId; let pair = rooms.get(rid) || null;
         if (!pair) { for (const [r, p] of rooms) { if (p.a === userId || p.b === userId) { pair = p; rid = r; break; } } }
-        if (!pair) return;
+        if (!pair) {
+          console.warn(`[topics] Room not found for user=${userId}`);
+          socket.emit("topics:list", { topics: [] });
+          return;
+        }
         
         // FortuneAPI를 사용한 대화 주제 추천
         let topics = [];
+        
+        // fullAnalysis가 없으면 재시도: 매칭 시점의 궁합 분석을 다시 가져오기
+        if (!pair.fullAnalysis) {
+          console.warn(`[topics] No fullAnalysis for room=${rid}, attempting to fetch...`);
+          try {
+            const saju = await getCompatibilityScore({ userIdA: pair.a, userIdB: pair.b });
+            if (saju.fullAnalysis) {
+              pair.fullAnalysis = saju.fullAnalysis;
+              rooms.set(rid, pair);
+              console.log(`[topics] fullAnalysis retrieved and saved for room=${rid}`);
+            } else {
+              console.warn(`[topics] Could not retrieve fullAnalysis for room=${rid}`);
+            }
+          } catch (e) {
+            console.error(`[topics] Error fetching fullAnalysis:`, e?.message || e);
+          }
+        }
+        
         if (pair.fullAnalysis) {
           // 궁합 분석 결과가 있으면 FortuneAPI 사용
           try {
@@ -226,7 +248,7 @@ export const initSocket = (httpServer, { corsOptions }) => {
             topics = [];
           }
         } else {
-          console.warn(`[topics] No fullAnalysis for room=${rid}`);
+          console.warn(`[topics] Still no fullAnalysis for room=${rid} after retry`);
         }
         
         // topicsSuggested 플래그는 제거 (여러 번 요청 가능하도록)
