@@ -103,14 +103,14 @@ export const initSocket = (httpServer, { corsOptions }) => {
           aUser = await prisma.user.findUnique({ where: { id: a }, select: { username: true } });
           bUser = await prisma.user.findUnique({ where: { id: b }, select: { username: true } });
         } catch {}
-
+        
         // rooms에 전체 궁합 분석 결과 저장 (대화 주제 추천에 사용)
         const roomData = rooms.get(roomId);
         if (roomData && saju.fullAnalysis) {
           roomData.fullAnalysis = saju.fullAnalysis;
           rooms.set(roomId, roomData);
         }
-
+        
         const sa = userIdToSocket.get(a);
         const sb = userIdToSocket.get(b);
         sa?.join(roomId);
@@ -144,6 +144,16 @@ export const initSocket = (httpServer, { corsOptions }) => {
       }
     });
 
+    socket.on("queue:leave", ({ type = 'text' } = {}) => {
+      const queueType = type === 'video' ? 'video' : 'text';
+      const queue = waitingQueues[queueType];
+      const index = queue.indexOf(userId);
+      if (index > -1) {
+        queue.splice(index, 1);
+        console.log(`[queue] leave user=${userId} type=${queueType}`);
+      }
+    });
+
     socket.on("message:send", ({ roomId, text, imageUrl, isSystem }) => {
       let rid = roomId;
       if (!rooms.has(rid)) {
@@ -151,6 +161,41 @@ export const initSocket = (httpServer, { corsOptions }) => {
       }
       if (!rooms.has(rid)) return;
       if (!text && !imageUrl) return;
+      
+      // 시스템 메시지 중복 체크 (같은 방에서 최근 5초 이내 같은 텍스트가 있으면 무시)
+      if (isSystem && text) {
+        const pair = rooms.get(rid);
+        if (pair) {
+          const recentMessages = pair.recentSystemMessages || [];
+          const isDuplicate = recentMessages.some(msg => 
+            msg.text === text && (Date.now() - msg.timestamp) < 5000
+          );
+          
+          if (isDuplicate) {
+            console.log(`[message] 중복 시스템 메시지 무시: ${text.substring(0, 20)}...`);
+            return;
+          }
+          
+          // 최근 메시지 기록
+          if (!pair.recentSystemMessages) {
+            pair.recentSystemMessages = [];
+          }
+          pair.recentSystemMessages.push({ text, timestamp: Date.now() });
+          // 최근 10개만 유지
+          if (pair.recentSystemMessages.length > 10) {
+            pair.recentSystemMessages.shift();
+          }
+          
+          // 대화 주제 사용 시 방 전체 카운터 증가
+          if (pair.topicsRequestCount === undefined) {
+            pair.topicsRequestCount = 0;
+          }
+          pair.topicsRequestCount += 1;
+          console.log(`[topics] Room ${rid} topic used, count: ${pair.topicsRequestCount}/3`);
+          rooms.set(rid, pair);
+        }
+      }
+      
       io.to(rid).emit("message:new", { userId, text: text || '', imageUrl: imageUrl || null, ts: Date.now(), isSystem: isSystem || false });
     });
 
@@ -193,8 +238,13 @@ export const initSocket = (httpServer, { corsOptions }) => {
         console.log(`[report] saved against user=${targetUserId}`);
         
         // 신고 후 자동으로 채팅 종료 처리
+        // 신고한 사람에게는 user:reported만 보내고, 신고당한 사람에게만 chat:ended 전송
         const endEvent = pair.type === 'video' ? "video:ended" : "chat:ended";
-        io.to(rid).emit(endEvent, { reason: "reported" });
+        // 신고당한 사람의 소켓 찾기
+        const targetSocket = userIdToSocket.get(targetUserId);
+        if (targetSocket) {
+          targetSocket.emit(endEvent, { reason: "reported", reporterId: userId });
+        }
         const socketsInRoom = new Set(io.of("/").adapter.rooms.get(rid) || []);
         for (const s of socketsInRoom) { const client = io.sockets.sockets.get(s); client?.leave(rid); }
         rooms.delete(rid);
@@ -215,7 +265,26 @@ export const initSocket = (httpServer, { corsOptions }) => {
           return;
         }
         
-        // FortuneAPI를 사용한 대화 주제 추천
+        // 방 전체 요청 횟수 초기화 (없으면 0)
+        if (pair.topicsRequestCount === undefined) {
+          pair.topicsRequestCount = 0;
+        }
+        
+        // 방 전체에서 3번 제한 체크
+        if (pair.topicsRequestCount >= 3) {
+          console.log(`[topics] Room ${rid} has reached max requests (3)`);
+          socket.emit("topics:list", { topics: [], maxReached: true });
+          return;
+        }
+        
+        // 이미 주제가 생성되어 있으면 기존 주제 반환
+        if (pair.topics && pair.topics.length > 0) {
+          console.log(`[topics] Returning existing topics for room=${rid}`);
+          socket.emit("topics:list", { topics: pair.topics });
+          return;
+        }
+        
+        // 첫 요청 시에만 주제 생성
         let topics = [];
         
         // fullAnalysis가 없으면 재시도: 매칭 시점의 궁합 분석을 다시 가져오기
@@ -242,6 +311,11 @@ export const initSocket = (httpServer, { corsOptions }) => {
             console.log(`[topics] FortuneAPI 추천: ${topics.length}개 주제`);
             // 주제 개수를 3개로 제한
             topics = topics.slice(0, 3);
+            
+            // 방에 주제 저장 (공통 주제 목록)
+            pair.topics = topics;
+            rooms.set(rid, pair);
+            console.log(`[topics] Saved ${topics.length} topics for room=${rid}`);
           } catch (e) {
             console.error("[topics] FortuneAPI error:", e?.message || e);
             // FortuneAPI 실패 시 빈 배열 반환
@@ -251,8 +325,8 @@ export const initSocket = (httpServer, { corsOptions }) => {
           console.warn(`[topics] Still no fullAnalysis for room=${rid} after retry`);
         }
         
-        // topicsSuggested 플래그는 제거 (여러 번 요청 가능하도록)
-        io.to(rid).emit("topics:list", { topics });
+        // 요청한 사용자에게 topics:list 전송
+        socket.emit("topics:list", { topics });
       } catch (e) {
         console.error("topics:suggest error", e?.message || e);
         socket.emit("topics:list", { topics: [] });

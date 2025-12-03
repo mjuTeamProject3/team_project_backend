@@ -96,5 +96,41 @@
     "roomId": "room_1_10",
     "reason": "걍",
     "createdAt": "2025-12-01T11:49:07.637Z"
+  },
+  {
+    "id": "r_1764757715602_s2x55d",
+    "reporterUserId": 4,
+    "targetUserId": 5,
+    "targetUsername": "시발그만시키라고",
+    "roomId": "room_4_5",
+    "reason": "아앙",
+    "createdAt": "2025-12-03T10:28:35.602Z"
+  },
+  {
+    "id": "r_1764759766080_1szw8a",
+    "reporterUserId": 6,
+    "targetUserId": 4,
+    "targetUsername": "엘지",
+    "roomId": "room_4_6",
+    "reason": "이름",
+    "createdAt": "2025-12-03T11:02:46.080Z"
+  },
+  {
+    "id": "r_1764763113093_ms4r19",
+    "reporterUserId": 5,
+    "targetUserId": 4,
+    "targetUsername": "엘지",
+    "roomId": "room_4_5",
+    "reason": "ㅗ",
+    "createdAt": "2025-12-03T11:58:33.093Z"
+  },
+  {
+    "id": "r_1764777789887_zy6zcw",
+    "reporterUserId": 5,
+    "targetUserId": 4,
+    "targetUsername": "다구멍",
+    "roomId": "room_4_5",
+    "reason": "병신색기",
+    "createdAt": "2025-12-03T16:03:09.887Z"
   }
 ]

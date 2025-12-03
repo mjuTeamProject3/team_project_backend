@@ -45,10 +45,18 @@ export const getUserNotifications = async (userId, options = {}) => {
   
   console.log('[notification] Prisma where 조건:', JSON.stringify(where, null, 2));
   
+  // take 파라미터를 숫자로 변환 (쿼리 파라미터는 문자열로 오므로)
+  const takeValue = options.take !== undefined 
+    ? (typeof options.take === 'string' ? parseInt(options.take, 10) : Number(options.take))
+    : 30;
+  
+  // 유효하지 않은 숫자는 기본값 사용
+  const finalTake = isNaN(takeValue) || takeValue <= 0 ? 30 : takeValue;
+  
   const notifications = await prisma.notification.findMany({
     where,
     orderBy: { createdAt: 'desc' },
-    take: options.take || 30,
+    take: finalTake,
   });
   
   console.log('[notification] 조회된 알림 개수:', notifications.length);
