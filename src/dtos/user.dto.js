@@ -24,5 +24,6 @@ export const bodyToProfileUpdate = (body) => {
     birthdate: body.birthdate || null,
     location: body.location || null,
     gender: body.gender || null,
+    avatar: body.avatar || null,
   };
 };

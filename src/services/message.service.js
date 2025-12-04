@@ -15,6 +15,12 @@ const areFriends = async (userAId, userBId) => {
 };
 
 export const sendMessage = async ({ fromUserId, toUserId, text, imageUrl }) => {
+  if (!fromUserId) {
+    throw new Error('보낸 사람 ID가 필요합니다');
+  }
+  if (!toUserId) {
+    throw new Error('받는 사람 ID가 필요합니다');
+  }
   if (!(await areFriends(fromUserId, toUserId)))
     throw new Error('친구끼리만 채팅이 가능합니다');
   if (!text && !imageUrl) throw new Error('메시지 내용이 없습니다');

@@ -310,6 +310,7 @@ export const handleUpdateProfile = async (req, res, next) => {
       birthdate: profileData.birthdate,
       location: profileData.location,
       gender: profileData.gender,
+      avatar: profileData.avatar,
     });
     
     res.status(StatusCodes.OK).success(profile);

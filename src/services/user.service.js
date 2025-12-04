@@ -76,7 +76,7 @@ export const checkProfileComplete = (user) => {
  * @param {Object} data - { userId, username, birthdate, location, gender }
  * @returns {Object} 업데이트된 사용자 정보
  */
-export const updateProfile = async ({ userId, username, birthdate, location, gender }) => {
+export const updateProfile = async ({ userId, username, birthdate, location, gender, avatar }) => {
   // username 중복 체크
   if (username) {
     const existingUser = await prisma.user.findFirst({
@@ -105,6 +105,7 @@ export const updateProfile = async ({ userId, username, birthdate, location, gen
   if (birthdate !== undefined && birthdate !== null) updateData.birthdate = new Date(birthdate);
   if (location !== undefined && location !== null) updateData.location = location;
   if (gender !== undefined && gender !== null) updateData.gender = gender;
+  if (avatar !== undefined && avatar !== null) updateData.avatar = avatar;
   
   // 업데이트
   const updated = await updateUser({ userId, data: updateData });

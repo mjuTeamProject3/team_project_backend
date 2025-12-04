@@ -132,5 +132,14 @@
     "roomId": "room_4_5",
     "reason": "병신색기",
     "createdAt": "2025-12-03T16:03:09.887Z"
+  },
+  {
+    "id": "r_1764856667085_fvm4wj",
+    "reporterUserId": 5,
+    "targetUserId": 4,
+    "targetUsername": "허주",
+    "roomId": "room_4_5",
+    "reason": "허넝",
+    "createdAt": "2025-12-04T13:57:47.085Z"
   }
 ]
